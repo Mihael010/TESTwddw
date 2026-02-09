@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RENASA PRO | Control de Ingeniería y Activos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --brand-primary: #4f46e5;
+            --brand-dark: #020617;
+            --text-main: #0f172a;
+            --bg-app: #f8fafc;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: var(--bg-app); 
+            color: var(--text-main); 
+            font-size: 14px; 
+            letter-spacing: -0.02em;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        .card-executive { 
+            background: white; 
+            border: 1px solid #e2e8f0; 
+            border-radius: 20px; 
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-executive:hover {
+            box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.1);
+            border-color: #cbd5e1;
+        }
+
+        .nav-link { 
+            color: #64748b; 
+            font-weight: 700; 
+            border-radius: 14px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+        }
+        .nav-link:hover { background: #f1f5f9; color: var(--brand-dark); }
+        .nav-active { 
+            background: var(--brand-dark); 
+            color: white !important; 
+            box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.25);
+        }
+
+        .eng-field {
+            width: 100%;
+            padding: 10px 14px;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #020617;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .eng-field:focus {
+            border-color: var(--brand-primary);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.05);
+        }
+
+        .eng-label {
+            font-size: 10px;
+            font-weight: 900;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        /* Gantt Layout */
+        .gantt-master-container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            overflow: hidden;
+            height: 100%;
+        }
+
+        .gantt-sidebar-row {
+            height: 56px;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 11px;
+            font-weight: 700;
+            color: #334155;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .gantt-timeline-scroll {
+            overflow-x: auto;
+            overflow-y: auto;
+            background-color: #ffffff;
+            position: relative;
+        }
+
+        .gantt-timeline-row {
+            height: 56px;
+            position: relative;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .gantt-header-row {
+            height: 48px;
+            display: flex;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .gantt-header-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: 800;
+            color: #94a3b8;
+            border-right: 1px solid #e2e8f0;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+
+        .gantt-bar {
+            height: 28px;
+            border-radius: 8px;
+            position: absolute;
+            top: 14px;
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            font-size: 10px;
+            font-weight: 800;
+            color: white;
+            box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.3);
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        .wbs-row-grid {
+            display: grid;
+            grid-template-columns: 1fr 130px 130px 80px 60px 120px 40px;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-view { animation: fadeIn 0.4s ease-out; }
+    </style>
+</head>
+<body class="overflow-hidden">
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <aside class="w-72 bg-white border-r border-slate-200 flex flex-col z-30 shadow-sm">
+            <div class="p-8">
+                <div class="flex items-center space-x-3 mb-10 group cursor-pointer" onclick="nav('dashboard')">
+                    <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
+                        <i data-lucide="shield-check" class="text-white w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-black tracking-tighter leading-none text-slate-950">RENASA <span class="text-indigo-600">PRO</span></h1>
+                        <p class="text-[8px] font-black uppercase tracking-[0.4em] text-slate-400 mt-1">Industrial Elite</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 px-4 space-y-1 overflow-y-auto custom-scrollbar">
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest px-4 mb-3">Módulos</p>
+                <button onclick="nav('dashboard')" id="nav-dashboard" class="nav-link w-full nav-active"><i data-lucide="layout-dashboard" class="w-4 h-4 mr-3"></i> Dashboard</button>
+                <button onclick="nav('projects')" id="nav-projects" class="nav-link w-full"><i data-lucide="briefcase" class="w-4 h-4 mr-3"></i> Portafolio</button>
+                <button onclick="nav('kanban')" id="nav-kanban" class="nav-link w-full"><i data-lucide="columns" class="w-4 h-4 mr-3"></i> Kanban</button>
+                <button onclick="nav('gantt')" id="nav-gantt" class="nav-link w-full"><i data-lucide="calendar-range" class="w-4 h-4 mr-3"></i> Cronograma</button>
+                <button onclick="nav('analytics')" id="nav-analytics" class="nav-link w-full"><i data-lucide="bar-chart-big" class="w-4 h-4 mr-3"></i> Analítica BI</button>
+                <button onclick="nav('staff')" id="nav-staff" class="nav-link w-full"><i data-lucide="users" class="w-4 h-4 mr-3"></i> Equipo Técnico</button>
+
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest px-4 mt-8 mb-3">Iniciativas</p>
+                <button onclick="nav('propose')" id="nav-propose" class="nav-link w-full text-emerald-600"><i data-lucide="file-plus-2" class="w-4 h-4 mr-3"></i> Nueva Propuesta</button>
+                <button onclick="nav('proposals')" id="nav-proposals" class="nav-link w-full"><i data-lucide="inbox" class="w-4 h-4 mr-3"></i> Bandeja</button>
+            </nav>
+
+            <div class="p-6">
+                <div class="bg-slate-950 rounded-xl p-3 flex items-center space-x-3 border-b-2 border-indigo-600 shadow-xl">
+                    <div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center font-black text-indigo-600 text-[10px]">AD</div>
+                    <div class="flex-1 overflow-hidden">
+                        <p class="text-[10px] font-black text-white uppercase truncate">Admin Master</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <header class="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-10 z-20">
+                <div class="flex items-center space-x-6">
+                    <h2 id="view-title" class="text-xs font-black text-slate-950 uppercase tracking-[0.2em]">Dashboard Maestro</h2>
+                    <div class="h-4 w-px bg-slate-200"></div>
+                    <select id="global-filter" onchange="updateUI()" class="bg-slate-50 text-[10px] font-black outline-none border px-3 py-1.5 rounded-lg uppercase text-slate-500 min-w-[200px]">
+                        <option value="all">Filtro: Todo el Portafolio</option>
+                    </select>
+                </div>
+                <button onclick="openProjectModal()" class="bg-indigo-600 text-white px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-indigo-700 transition-all flex items-center transform hover:scale-105">
+                    <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Nuevo Proyecto
+                </button>
+            </header>
+
+            <div id="content-area" class="flex-1 overflow-y-auto p-10 custom-scrollbar space-y-10">
+                
+                <section id="view-dashboard" class="space-y-10 animate-view">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="card-executive p-6 bg-indigo-600 text-white border-none shadow-indigo-100">
+                            <span class="text-[9px] font-black uppercase tracking-widest opacity-60 block mb-2">Capital PEN</span>
+                            <p id="stat-soles" class="text-2xl font-black mono">S/ 0.00</p>
+                        </div>
+                        <div class="card-executive p-6 bg-white">
+                            <span class="eng-label">Capital USD</span>
+                            <p id="stat-usd" class="text-2xl font-black text-slate-950 mono">$ 0.00</p>
+                        </div>
+                        <div class="card-executive p-6 text-rose-600 bg-white">
+                            <span class="eng-label text-rose-600">Hitos Críticos</span>
+                            <p id="stat-alerts" class="text-2xl font-black mono">0</p>
+                        </div>
+                        <div class="card-executive p-6 bg-slate-950 text-white border-none shadow-xl">
+                            <span class="text-[9px] font-black uppercase tracking-widest opacity-40 block mb-2">Salud Portafolio</span>
+                            <p id="stat-progress" class="text-2xl font-black">0%</p>
+                            <div class="w-full bg-slate-800 h-1 rounded-full mt-4 overflow-hidden">
+                                <div id="stat-progress-bar" class="bg-indigo-500 h-full transition-all duration-700"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-executive overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+                            <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-950">Ingeniería en Ejecución</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead class="bg-white text-[9px] font-black uppercase text-slate-400 border-b">
+                                    <tr>
+                                        <th class="px-8 py-4">Proyecto</th>
+                                        <th class="px-8 py-4">Inversión</th>
+                                        <th class="px-8 py-4">Prioridad</th>
+                                        <th class="px-8 py-4">Responsable</th>
+                                        <th class="px-8 py-4 text-center">Avance</th>
+                                        <th class="px-8 py-4 text-right">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-table" class="divide-y divide-slate-50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-kanban" class="hidden animate-view"><div id="kanban-grid" class="grid grid-cols-1 md:grid-cols-4 gap-6"></div></section>
+                <section id="view-projects" class="hidden animate-view"><div id="portfolio-grid" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div></section>
+
+                <section id="view-gantt" class="hidden h-full flex flex-col space-y-6 animate-view">
+                    <div class="flex justify-between items-center bg-white p-4 rounded-xl border">
+                        <div class="flex bg-slate-100 p-1 rounded-lg">
+                            <button onclick="changeGanttScale('day')" id="scale-day" class="px-6 py-1.5 rounded-md text-[9px] font-black uppercase transition-all">Día</button>
+                            <button onclick="changeGanttScale('week')" id="scale-week" class="px-6 py-1.5 rounded-md text-[9px] font-black uppercase transition-all">Semana</button>
+                            <button onclick="changeGanttScale('month')" id="scale-month" class="px-6 py-1.5 rounded-md text-[9px] font-black uppercase transition-all bg-indigo-600 text-white shadow-sm">Mes</button>
+                            <button onclick="changeGanttScale('year')" id="scale-year" class="px-6 py-1.5 rounded-md text-[9px] font-black uppercase transition-all">Año</button>
+                        </div>
+                        <div class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Cronograma Maestro Interactivo</div>
+                    </div>
+                    <div class="gantt-master-container">
+                        <div class="flex flex-col border-r border-slate-200">
+                            <div class="h-12 bg-slate-950 text-white flex items-center px-6 text-[9px] font-black uppercase border-b border-slate-800">WBS / Hitos Técnicos</div>
+                            <div id="gantt-sidebar-rows" class="flex-1 overflow-hidden custom-scrollbar"></div>
+                        </div>
+                        <div id="gantt-timeline-container" class="gantt-timeline-scroll custom-scrollbar">
+                            <div id="gantt-header-wrapper" class="gantt-header-row"></div>
+                            <div id="gantt-bars-area" class="relative bg-slate-50/20"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-analytics" class="hidden space-y-8 animate-view">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="card-executive p-8"><h4 class="eng-label mb-8">Eficiencia Operativa</h4><div class="h-[350px]"><canvas id="chart-radar"></canvas></div></div>
+                        <div class="card-executive p-8"><h4 class="eng-label mb-8">Especialidad</h4><div class="h-[350px] flex justify-center"><canvas id="chart-pie"></canvas></div></div>
+                        <div class="card-executive p-8"><h4 class="eng-label mb-8">Tendencia CapEx</h4><div class="h-[350px]"><canvas id="chart-line"></canvas></div></div>
+                        <div class="card-executive p-8"><h4 class="eng-label mb-8">Ejecución vs Presupuesto</h4><div class="h-[350px]"><canvas id="chart-bar-compare"></canvas></div></div>
+                    </div>
+                </section>
+
+                <section id="view-staff" class="hidden animate-view"><div id="staff-grid" class="grid grid-cols-1 md:grid-cols-4 gap-8"></div></section>
+
+                <section id="view-propose" class="hidden max-w-4xl mx-auto pb-20 animate-view">
+                    <div class="card-executive p-12 bg-white">
+                        <div class="flex items-center space-x-6 mb-12">
+                            <div class="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600"><i data-lucide="file-plus-2" class="w-8 h-8"></i></div>
+                            <div>
+                                <h3 class="text-2xl font-black uppercase tracking-tight text-slate-950">Nueva Propuesta de Proyecto</h3>
+                                <p class="text-[10px] font-black text-slate-400 uppercase mt-2">Iniciación del activo</p>
+                            </div>
+                        </div>
+                        <form id="propose-form" class="space-y-8">
+                            <div class="grid grid-cols-2 gap-8">
+                                <div class="col-span-2"><label class="eng-label">Título</label><input type="text" id="prop-name" required class="eng-field"></div>
+                                <div><label class="eng-label">Solicitante</label><input type="text" id="prop-author" required class="eng-field"></div>
+                                <div><label class="eng-label">Área</label>
+                                    <select id="prop-area" class="eng-field">
+                                        <option>RRHH</option>
+                                        <option>Producción</option>
+                                        <option>TI</option>
+                                        <option>Contabilidad</option>
+                                        <option>Logística</option>
+                                        <option>SGI</option>
+                                        <option>Seguridad</option>
+                                        <option>Almacén</option>
+                                        <option>Lab. Químico</option>
+                                        <option>Lab. Metalúrgico</option>
+                                        <option>Mantenimiento</option>
+                                        <option>Otros.</option>
+                                    </select>
+                                </div>
+                                <div class="col-span-2"><label class="eng-label">Justificación</label><textarea id="prop-desc" rows="4" class="eng-field resize-none"></textarea></div>
+                                <div class="col-span-2">
+                                    <label class="eng-label">Documentación</label>
+                                    <div id="prop-files-list" class="flex flex-wrap gap-4 mt-2"></div>
+                                    <input type="file" id="prop-upload" class="hidden" multiple onchange="handlePropFiles(event)">
+                                </div>
+                            </div>
+                            <div class="pt-10 border-t flex justify-end"><button type="submit" class="bg-indigo-600 text-white px-12 py-5 rounded-2xl font-black uppercase tracking-widest shadow-2xl">Enviar Propuesta</button></div>
+                        </form>
+                    </div>
+                </section>
+
+                <section id="view-proposals" class="hidden animate-view">
+                    <div class="card-executive overflow-hidden">
+                        <div class="px-8 py-6 bg-slate-50 border-b flex justify-between items-center"><h3 class="text-[11px] font-black uppercase tracking-widest text-slate-600">Bandeja de Entrada de Propuestas</h3></div>
+                        <div id="proposals-list" class="divide-y divide-slate-100"></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: PROYECTO DE INGENIERÍA -->
+    <div id="project-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-50 p-6">
+        <div class="bg-white w-full max-w-7xl max-h-[92vh] rounded-[2rem] shadow-2xl flex flex-col overflow-hidden animate-view">
+            <div class="px-8 py-5 border-b flex justify-between items-center bg-white shrink-0">
+                <div class="flex items-center space-x-4">
+                    <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white"><i data-lucide="layers" class="w-5 h-5"></i></div>
+                    <h2 class="text-base font-black tracking-tight uppercase text-slate-950">Proyecto de Ingeniería</h2>
+                </div>
+                <button onclick="closeProjectModal()" class="w-10 h-10 hover:bg-slate-50 rounded-full flex items-center justify-center text-slate-950 border transition-all"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <form id="project-form" class="flex-1 overflow-y-auto p-10 custom-scrollbar space-y-10 bg-slate-50/50">
+                <input type="hidden" id="edit-id">
+                <div class="card-executive p-8 bg-white border-none shadow-sm">
+                    <div class="grid grid-cols-12 gap-8">
+                        <div class="col-span-7 space-y-6">
+                            <div><label class="eng-label">Título del Proyecto</label><input type="text" id="p-name" required class="eng-field text-base font-black"></div>
+                            <div class="h-64"><label class="eng-label">Memoria Descriptiva</label><textarea id="p-desc" class="eng-field h-full resize-none font-bold"></textarea></div>
+                        </div>
+                        <div class="col-span-5 space-y-5">
+                            <div><label class="eng-label">Responsable Asignado</label><input type="text" id="p-owner" required class="eng-field"></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="eng-label">Estatus</label><select id="p-status" class="eng-field"><option>Planificación</option><option>Ejecución</option><option>Revisión</option><option>Finalizado</option></select></div>
+                                <div><label class="eng-label">Prioridad</label><select id="p-priority" class="eng-field"><option>Urgente</option><option>Alta</option><option selected>Normal</option><option>Baja</option></select></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="eng-label">Inicio</label><input type="date" id="p-start" class="eng-field"></div>
+                                <div><label class="eng-label">Final</label><input type="date" id="p-end" class="eng-field"></div>
+                            </div>
+                            <div class="bg-slate-50 p-5 rounded-2xl border flex items-center justify-between">
+                                <div class="w-1/3"><label class="eng-label !mb-0 text-indigo-600">Avance (%)</label><input type="number" id="p-progress" min="0" max="100" class="w-full bg-transparent text-3xl font-black text-slate-950 outline-none" value="0"></div>
+                                <div class="w-2/3 ml-4"><div class="w-full bg-white h-2 rounded-full overflow-hidden border"><div id="modal-progress-bar-inner" class="bg-indigo-600 h-full transition-all" style="width: 0%"></div></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-executive overflow-hidden bg-white border-none shadow-sm">
+                    <div class="p-5 bg-slate-950 flex justify-between items-center text-white">
+                        <div class="flex items-center space-x-3"><i data-lucide="calendar-days" class="w-4 h-4 text-indigo-400"></i><h4 class="text-[9px] font-black uppercase tracking-widest">Hitos Técnicos</h4></div>
+                        <button type="button" onclick="addTaskRow()" class="bg-indigo-600 px-5 py-1.5 rounded-lg text-[9px] font-black uppercase hover:bg-indigo-700">Añadir Tarea</button>
+                    </div>
+                    <div class="p-6 overflow-x-auto">
+                        <div id="modal-tasks-list" class="space-y-3 min-w-[900px]"></div>
+                    </div>
+                </div>
+
+                <div class="card-executive p-8 bg-slate-950 text-white border-none">
+                    <div class="flex justify-between items-center mb-6">
+                        <div><h4 class="text-[9px] font-black uppercase text-slate-500">Inversión CapEx</h4><p id="p-total-calc" class="text-3xl font-black mono text-emerald-400">S/ 0.00</p></div>
+                        <div class="flex space-x-4">
+                            <div class="flex flex-col">
+                                <label class="text-[8px] font-black text-slate-500 uppercase mb-1">Moneda Base</label>
+                                <select id="p-currency" class="bg-slate-900 border-none text-[10px] font-black outline-none px-4 py-2 rounded-lg text-white" onchange="calcTotal()">
+                                    <option value="PEN">PEN (S/)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <button type="button" onclick="addBudgetItemRow()" class="w-10 h-10 mt-4 bg-indigo-600 rounded-lg flex items-center justify-center hover:scale-105 transition-all shadow-lg"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                        </div>
+                    </div>
+                    <div id="modal-budget-list" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+                </div>
+
+                <!-- SECCIÓN DE DOCUMENTACIÓN POR CATEGORÍAS -->
+                <div class="card-executive p-8 bg-white border-none shadow-sm">
+                    <div class="flex items-center space-x-3 mb-8">
+                        <i data-lucide="folder-tree" class="text-indigo-600 w-5 h-5"></i>
+                        <h4 class="text-[11px] font-black uppercase tracking-widest text-slate-950">Documentación del Proyecto</h4>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="modal-doc-categories">
+                        <!-- Categorías se renderizan aquí -->
+                    </div>
+                    <input type="file" id="modal-upload" class="hidden" multiple onchange="handleModalFiles(event)">
+                </div>
+            </form>
+
+            <div class="px-10 py-6 border-t bg-white flex justify-end space-x-4">
+                <button onclick="closeProjectModal()" class="px-8 py-3 text-[11px] font-black text-slate-400 uppercase">Descartar</button>
+                <button onclick="saveProject()" class="px-12 py-3 bg-indigo-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl hover:bg-indigo-700">Guardar Proyecto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALLE -->
+    <div id="detail-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-50 p-6">
+        <div class="bg-white w-full max-w-5xl max-h-[90vh] rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden animate-view" id="detail-content"></div>
+    </div>
+
+    <!-- MODAL CONFIRMACIÓN ELIMINAR -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-[100] p-6">
+        <div class="bg-white max-w-sm w-full rounded-3xl p-8 shadow-2xl animate-view text-center">
+            <div class="w-16 h-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                <i data-lucide="alert-triangle" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-black text-slate-950 uppercase tracking-tight mb-2">¿Eliminar Proyecto?</h3>
+            <p class="text-[10px] text-slate-500 font-bold mb-8 uppercase leading-tight">Esta acción purgará definitivamente el registro del portafolio maestro.</p>
+            <div class="flex space-x-3">
+                <button onclick="closeConfirm()" class="flex-1 px-6 py-3 bg-slate-100 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest">Cancelar</button>
+                <button id="confirm-delete-btn" class="flex-1 px-6 py-3 bg-rose-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-200">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DOC_CATEGORIES = [
+            { id: 'os', label: 'Ordenes de Servicio' },
+            { id: 'oca', label: 'OC de Activos' },
+            { id: 'ocm', label: 'OC de Materiales' },
+            { id: 'req', label: 'Requerimientos' },
+            { id: 'alta', label: 'Alta de Activos' },
+            { id: 'fotos', label: 'Fotos' },
+            { id: 'otros', label: 'Otros Documentos' }
+        ];
+
+        let projects = [
+            { 
+                id: 1, name: "Subestación SE-04: Renovación de Celdas", desc: "Sustitución integral de celdas de media tensión y actualización de relés de protección.", 
+                status: "Ejecución", progress: 75, priority: "Urgente", currency: "USD", owner: "Carlos Mendoza",
+                start: "2024-01-15", end: "2024-11-20", area: "Operaciones",
+                budget: [{id: 1, label: "Equipos SIEMENS", amount: 285000}],
+                tasks: [
+                    { id: 101, name: "Ingeniería de Detalle", status: "done", start: "2024-01-20", end: "2024-03-15", progress: 100, isCritical: false },
+                    { id: 103, name: "Montaje Electromecánico", status: "prog", start: "2024-06-15", end: "2024-09-30", progress: 45, isCritical: true }
+                ],
+                files: [
+                    {name: "ESPECIFICACIONES_TECNICAS.pdf", category: 'otros', data: null}, 
+                    {name: "PLANO_UNIFILAR.dwg", category: 'otros', data: null}
+                ]
+            }
+        ];
+        
+        let proposedProjects = [];
+        let modalTasks = [], modalBudget = [], modalFiles = [], propFiles = [], ganttScale = 'month', charts = {}, projectToDeleteId = null, activeUploadCategory = null;
+
+        // --- GLOBAL ACTIONS ---
+        window.nav = function(id) {
+            document.querySelectorAll('#content-area > section').forEach(s => s.classList.add('hidden'));
+            const target = document.getElementById(`view-${id}`);
+            if (target) target.classList.remove('hidden');
+            document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('nav-active'));
+            const active = document.getElementById(`nav-${id}`);
+            if(active) active.classList.add('nav-active');
+
+            if(id === 'analytics') setTimeout(initBICharts, 150);
+            if(id === 'staff') renderStaff();
+            updateUI();
+        };
+
+        window.updateUI = function() {
+            const filterValue = document.getElementById('global-filter').value;
+            let filteredProjects = projects;
+            if (filterValue !== 'all') { filteredProjects = projects.filter(p => p.id == filterValue); }
+            
+            renderDashboard(filteredProjects);
+            renderPortfolio(filteredProjects);
+            renderKanban(filteredProjects);
+            renderGantt(filteredProjects);
+            renderProposals(); // SE AGREGA AQUÍ PARA ACTUALIZAR SIEMPRE LA BANDEJA
+            updateFilterOptions();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function updateFilterOptions() {
+            const select = document.getElementById('global-filter');
+            const current = select.value;
+            select.innerHTML = '<option value="all">Filtro: Todo el Portafolio</option>';
+            projects.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id; opt.textContent = p.name; select.appendChild(opt);
+            });
+            select.value = current;
+        }
+
+        // --- ELIMINACIÓN REFORZADA ---
+        window.deleteProject = (id) => { 
+            projectToDeleteId = id;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeConfirm = () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            projectToDeleteId = null;
+        };
+
+        document.getElementById('confirm-delete-btn').onclick = () => {
+            if (projectToDeleteId !== null) {
+                projects = projects.filter(p => p.id != projectToDeleteId);
+                updateUI();
+                renderStaff();
+                if (!document.getElementById('view-analytics').classList.contains('hidden')) {
+                    initBICharts();
+                }
+                closeConfirm();
+            }
+        };
+
+        window.downloadFile = (filename, dataUrl) => {
+            if (dataUrl && dataUrl.startsWith('data:')) {
+                const a = document.createElement('a');
+                a.href = dataUrl; a.download = filename;
+                document.body.appendChild(a); a.click();
+                document.body.removeChild(a);
+            } else {
+                const extension = filename.split('.').pop().toLowerCase();
+                let mimeType = 'application/octet-stream';
+                if (extension === 'pdf') mimeType = 'application/pdf';
+                if (['jpg', 'jpeg', 'png'].includes(extension)) mimeType = 'image/' + extension;
+                
+                const blob = new Blob([`Contenido recuperado de RENASA PRO: ${filename}`], { type: mimeType });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename;
+                document.body.appendChild(a); a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            }
+        }
+
+        // --- RENDERERS ---
+        function renderDashboard(data) {
+            const table = document.getElementById('dashboard-table'); if(!table) return;
+            let solT = 0, usdT = 0, progSum = 0, criticalCount = 0;
+            
+            table.innerHTML = data.map(p => {
+                const total = p.budget.reduce((a, b) => a + b.amount, 0);
+                if(p.currency === 'PEN') solT += total; else usdT += total;
+                progSum += parseInt(p.progress);
+                
+                (p.tasks || []).forEach(t => {
+                    if (t.isCritical) criticalCount++;
+                });
+
+                return `<tr class="hover:bg-slate-50 cursor-pointer group" onclick="openDetail(${p.id})">
+                    <td class="px-8 py-4"><div class="flex items-center space-x-3"><div class="w-1 h-5 ${p.priority === 'Urgente'?'bg-rose-500':'bg-indigo-500'} rounded-full"></div><span class="font-bold text-slate-950 uppercase text-[11px]">${p.name}</span></div></td>
+                    <td class="px-8 py-4 mono font-bold text-slate-500 text-[11px]">${p.currency==='PEN'?'S/':'$'} ${total.toLocaleString()}</td>
+                    <td class="px-8 py-4"><span class="text-[9px] font-black px-2 py-0.5 rounded border ${getPriorityStyle(p.priority)}">${p.priority}</span></td>
+                    <td class="px-8 py-4 text-[10px] font-black text-slate-800 uppercase">${p.owner}</td>
+                    <td class="px-8 py-4"><div class="flex items-center justify-center space-x-3"><span class="text-[10px] font-black text-indigo-600 mono">${p.progress}%</span><div class="w-12 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="bg-indigo-600 h-full" style="width:${p.progress}%"></div></div></div></td>
+                    <td class="px-8 py-4 text-right"><div class="flex justify-end space-x-1 opacity-0 group-hover:opacity-100">
+                        <button onclick="event.stopPropagation(); editProject(${p.id})" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="event.stopPropagation(); deleteProject(${p.id})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div></td>
+                </tr>`;
+            }).join('');
+            
+            document.getElementById('stat-soles').textContent = `S/ ${solT.toLocaleString()}`;
+            document.getElementById('stat-usd').textContent = `$ ${usdT.toLocaleString()}`;
+            document.getElementById('stat-alerts').textContent = criticalCount;
+            document.getElementById('stat-progress').textContent = `${data.length > 0 ? Math.round(progSum / data.length) : 0}%`;
+            document.getElementById('stat-progress-bar').style.width = `${data.length > 0 ? Math.round(progSum / data.length) : 0}%`;
+        }
+
+        function renderKanban(data = projects) {
+            const grid = document.getElementById('kanban-grid'); if(!grid) return;
+            const phases = ['Planificación', 'Ejecución', 'Revisión', 'Finalizado'];
+            grid.innerHTML = phases.map(ph => `
+                <div class="bg-slate-100/50 p-4 rounded-2xl min-h-[500px]">
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-6 flex justify-between px-2">${ph}</h4>
+                    <div class="space-y-3">${data.filter(p => p.status === ph).map(p => `
+                        <div class="bg-white p-4 rounded-xl border shadow-sm cursor-pointer hover:shadow-md" onclick="openDetail(${p.id})">
+                            <p class="text-[10px] font-black text-slate-950 leading-snug mb-3 uppercase">${p.name}</p>
+                            <div class="flex justify-between items-center"><span class="text-[8px] font-black px-1.5 py-0.5 rounded ${getPriorityStyle(p.priority)}">${p.priority}</span><p class="text-[10px] font-black text-indigo-600 mono">${p.progress}%</p></div>
+                        </div>`).join('')}</div>
+                </div>`).join('');
+        }
+
+        function renderPortfolio(data = projects) {
+            const grid = document.getElementById('portfolio-grid'); if(!grid) return;
+            grid.innerHTML = data.map(p => `
+                <div class="card-executive p-8 cursor-pointer group" onclick="openDetail(${p.id})">
+                    <div class="flex justify-between items-start mb-6"><span class="text-[9px] font-black px-2 py-0.5 rounded-lg border ${getPriorityStyle(p.priority)}">${p.priority}</span><div class="w-8 h-8 bg-slate-50 rounded-lg flex items-center justify-center font-black border text-[10px] shadow-sm">${p.status[0]}</div></div>
+                    <h4 class="text-base font-black text-slate-950 mb-8 uppercase leading-tight group-hover:text-indigo-600">${p.name}</h4>
+                    <div class="pt-6 border-t flex justify-between items-center border-slate-50"><div><p class="eng-label !mb-1">Responsable</p><p class="text-[11px] font-black text-slate-900 uppercase">${p.owner}</p></div><div class="text-right"><p class="eng-label !mb-1">Avance</p><p class="text-xl font-black text-indigo-600 mono">${p.progress}%</p></div></div>
+                </div>`).join('');
+        }
+
+        function renderStaff() {
+            const grid = document.getElementById('staff-grid'); if(!grid) return;
+            const staffList = [...new Set(projects.map(p => p.owner).filter(o => o && o.trim() !== ""))];
+            grid.innerHTML = staffList.map(s => `
+                <div class="card-executive p-8 text-center animate-view">
+                    <div class="w-16 h-16 bg-slate-950 text-white rounded-2xl flex items-center justify-center text-2xl font-black mx-auto mb-6 shadow-xl">${s.substring(0,2).toUpperCase()}</div>
+                    <h4 class="text-[13px] font-black text-slate-950 uppercase">${s}</h4>
+                    <div class="mt-6 pt-6 border-t border-slate-50"><p class="text-2xl font-black text-indigo-600 mono">${projects.filter(p => p.owner === s).length}</p><span class="text-[8px] font-black text-slate-400 uppercase">Proyectos Asignados</span></div>
+                </div>`).join('');
+        }
+
+        window.renderGantt = function(data = projects) {
+            const sidebar = document.getElementById('gantt-sidebar-rows');
+            const header = document.getElementById('gantt-header-wrapper');
+            const barsArea = document.getElementById('gantt-bars-area');
+            if (!sidebar || !header || !barsArea) return;
+            let labels = [], colWidth = 140;
+            const months = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+            if(ganttScale === 'day') { labels = Array.from({length: 31}, (_, i) => `${i+1}`); colWidth = 50; }
+            else if(ganttScale === 'week') { labels = Array.from({length: 12}, (_, i) => `SEM ${i+1}`); colWidth = 140; }
+            else if(ganttScale === 'year') { labels = ['2023','2024','2025','2026']; colWidth = 400; }
+            else { labels = months; colWidth = 140; }
+            const totalWidth = colWidth * labels.length;
+            header.innerHTML = labels.map(l => `<div class="gantt-header-cell" style="width:${colWidth}px; min-width:${colWidth}px">${l}</div>`).join('');
+            header.style.width = totalWidth + 'px';
+            let sidebarHtml = '', barsHtml = '';
+            data.forEach(p => {
+                sidebarHtml += `<div class="gantt-sidebar-row bg-slate-950 !text-white !font-black uppercase">${p.name}</div>`;
+                barsHtml += `<div class="gantt-timeline-row bg-slate-950/5" style="width: ${totalWidth}px"></div>`;
+                (p.tasks || []).forEach(t => {
+                    sidebarHtml += `<div class="gantt-sidebar-row pl-10 bg-white border-l-4 border-indigo-500">${t.name}</div>`;
+                    const startD = new Date(t.start); const endD = new Date(t.end);
+                    let left = 0, width = 100;
+                    if (ganttScale === 'month') { left = (startD.getMonth() * colWidth) + ((startD.getDate() - 1) / 30 * colWidth); width = ((endD - startD) / (1000 * 60 * 60 * 24 * 30.44)) * colWidth; }
+                    else if (ganttScale === 'day') { left = (startD.getDate() - 1) * colWidth; width = ((endD - startD) / (1000 * 60 * 60 * 24)) * colWidth; }
+                    barsHtml += `<div class="gantt-timeline-row" style="width: ${totalWidth}px"><div class="gantt-bar ${t.isCritical?'bg-rose-600 shadow-rose-200':'bg-indigo-600 shadow-indigo-200'}" style="left: ${left}px; width: ${Math.max(width, 40)}px"><span class="px-1 truncate">${t.progress}%</span></div></div>`;
+                });
+            });
+            sidebar.innerHTML = sidebarHtml; barsArea.innerHTML = barsHtml; barsArea.style.width = totalWidth + 'px';
+        }
+
+        window.changeGanttScale = function(s) { ganttScale = s; updateUI(); }
+
+        window.initBICharts = function() {
+            Object.values(charts).forEach(c => { if(c && typeof c.destroy === 'function') c.destroy(); });
+            const radarCtx = document.getElementById('chart-radar');
+            const pieCtx = document.getElementById('chart-pie');
+            const lineCtx = document.getElementById('chart-line');
+            const barCompareCtx = document.getElementById('chart-bar-compare');
+
+            if(radarCtx) charts.radar = new Chart(radarCtx.getContext('2d'), { 
+                type: 'radar', 
+                data: { labels: ['Plazos', 'Calidad', 'Presupuesto', 'Recursos', 'Alcance', 'Riesgo'], datasets: [{ label: 'Performance', data: [85, 92, 75, 80, 95, 88], backgroundColor: 'rgba(79, 70, 229, 0.2)', borderColor: '#4f46e5' }] }, 
+                options: { maintainAspectRatio: false } 
+            });
+            if(pieCtx) charts.pie = new Chart(pieCtx.getContext('2d'), { 
+                type: 'doughnut', 
+                data: { labels: ['Mecánica', 'Eléctrica', 'Civil', 'TIC'], datasets: [{ data: [40, 30, 20, 10], backgroundColor: ['#4f46e5', '#818cf8', '#c7d2fe', '#020617'] }] }, 
+                options: { maintainAspectRatio: false, cutout: '75%' } 
+            });
+            if(lineCtx) charts.line = new Chart(lineCtx.getContext('2d'), {
+                type: 'line',
+                data: { labels: ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'], datasets: [{ label: 'Tendencia CapEx', data: [100, 150, 220, 380, 450, 520, 680, 750, 890, 950, 1100, 1300], borderColor: '#4f46e5', tension: 0.4, fill: true, backgroundColor: 'rgba(79, 70, 229, 0.05)' }] },
+                options: { maintainAspectRatio: false }
+            });
+            if(barCompareCtx) charts.barCompare = new Chart(barCompareCtx.getContext('2d'), {
+                type: 'bar',
+                data: { labels: projects.map(p => p.name.substring(0,10)+'...'), datasets: [{ label: 'Presupuesto Base', data: [500, 300, 450], backgroundColor: '#e2e8f0' }, { label: 'Gasto Real', data: [420, 280, 410], backgroundColor: '#4f46e5' }] },
+                options: { maintainAspectRatio: false }
+            });
+        };
+
+        // --- PROJECT ACTIONS ---
+        window.openProjectModal = function() {
+            document.getElementById('project-form').reset(); document.getElementById('edit-id').value = '';
+            modalTasks = []; modalBudget = []; modalFiles = [];
+            renderModalTasks(); renderModalBudget(); renderModalFiles();
+            document.getElementById('project-modal').classList.remove('hidden');
+        };
+
+        window.closeProjectModal = () => document.getElementById('project-modal').classList.add('hidden');
+
+        window.addTaskRow = function() { modalTasks.push({ id: Date.now(), name: '', start: '', end: '', progress: 0, isCritical: false, status: 'todo' }); renderModalTasks(); };
+        
+        function renderModalTasks() {
+            const list = document.getElementById('modal-tasks-list'); if(!list) return;
+            list.innerHTML = modalTasks.map((t, i) => `
+                <div class="wbs-row-grid ${t.isCritical ? 'bg-red-50 border-red-400' : 'bg-white border-slate-200'} p-3 rounded-xl border group hover:border-indigo-500 transition-all duration-200">
+                    <div><input type="text" value="${t.name}" oninput="modalTasks[${i}].name=this.value" class="eng-field !py-2" placeholder="Tarea..."></div>
+                    <div><input type="date" value="${t.start}" onchange="modalTasks[${i}].start=this.value" class="eng-field !py-2"></div>
+                    <div><input type="date" value="${t.end}" onchange="modalTasks[${i}].end=this.value" class="eng-field !py-2"></div>
+                    <div><input type="number" value="${t.progress}" oninput="modalTasks[${i}].progress=this.value" class="eng-field !py-2 text-center"></div>
+                    <div class="flex justify-center"><input type="checkbox" ${t.isCritical?'checked':''} onchange="modalTasks[${i}].isCritical=this.checked; renderModalTasks();"></div>
+                    <div><select onchange="modalTasks[${i}].status=this.value" class="eng-field !py-2 uppercase"><option value="todo" ${t.status==='todo'?'selected':''}>PEND</option><option value="prog" ${t.status==='prog'?'selected':''}>PROG</option><option value="done" ${t.status==='done'?'selected':''}>DONE</option></select></div>
+                    <button type="button" onclick="modalTasks.splice(${i},1); renderModalTasks()" class="text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>`).join('');
+            lucide.createIcons();
+        }
+
+        window.addBudgetItemRow = function() { modalBudget.push({ id: Date.now(), label: '', amount: 0 }); renderModalBudget(); };
+        function renderModalBudget() {
+            const list = document.getElementById('modal-budget-list'); if(!list) return;
+            const currency = document.getElementById('p-currency').value;
+            list.innerHTML = modalBudget.map((item, i) => `
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center"><input type="text" value="${item.label}" oninput="modalBudget[${i}].label=this.value" placeholder="Concepto..." class="bg-transparent text-white text-[11px] flex-1 outline-none font-bold truncate"><button type="button" onclick="modalBudget.splice(${i},1); renderModalBudget()" class="text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+                    <div class="flex items-center bg-slate-950 p-2 rounded-lg border border-slate-800"><span class="text-[9px] text-slate-500 mr-2 font-black">${currency === 'PEN' ? 'S/' : '$'}</span><input type="number" value="${item.amount}" oninput="modalBudget[${i}].amount=parseFloat(this.value)||0; calcTotal()" class="bg-transparent text-emerald-400 font-bold w-full text-right outline-none mono"></div>
+                </div>`).join('');
+            calcTotal(); lucide.createIcons();
+        }
+
+        window.calcTotal = function() {
+            const total = modalBudget.reduce((a, b) => a + b.amount, 0);
+            const currency = document.getElementById('p-currency').value;
+            const symbol = currency === 'PEN' ? 'S/' : '$';
+            document.getElementById('p-total-calc').textContent = `${symbol} ${total.toLocaleString()}`;
+        };
+
+        // --- GESTIÓN DE ARCHIVOS POR CATEGORÍA ---
+        window.triggerUpload = (catId) => {
+            activeUploadCategory = catId;
+            document.getElementById('modal-upload').click();
+        };
+
+        window.handleModalFiles = function(e) { 
+            if (!activeUploadCategory) return;
+            Array.from(e.target.files).forEach(f => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    modalFiles.push({
+                        name: f.name, 
+                        category: activeUploadCategory, 
+                        data: event.target.result
+                    });
+                    renderModalFiles();
+                };
+                reader.readAsDataURL(f);
+            });
+            e.target.value = ''; // Reset input
+        }
+
+        function renderModalFiles() {
+            const container = document.getElementById('modal-doc-categories');
+            if (!container) return;
+
+            container.innerHTML = DOC_CATEGORIES.map(cat => {
+                const catFiles = modalFiles.filter(f => f.category === cat.id);
+                return `
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 flex flex-col h-full group hover:border-indigo-300 transition-all">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <p class="text-[10px] font-black uppercase text-indigo-600 tracking-wider">${cat.label}</p>
+                            <p class="text-[8px] font-bold text-slate-400 uppercase">${catFiles.length} archivos</p>
+                        </div>
+                        <button type="button" onclick="triggerUpload('${cat.id}')" class="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-600 hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-2 max-h-40 overflow-y-auto custom-scrollbar flex-1">
+                        ${catFiles.map((f, idx) => {
+                            const globalIdx = modalFiles.indexOf(f);
+                            return `
+                            <div class="bg-white border border-slate-100 p-2 rounded-lg flex items-center justify-between group/file">
+                                <span class="text-[9px] font-bold text-slate-700 truncate pr-2">${f.name}</span>
+                                <button type="button" onclick="modalFiles.splice(${globalIdx},1); renderModalFiles()" class="text-rose-500 opacity-0 group-hover/file:opacity-100 transition-opacity">
+                                    <i data-lucide="x" class="w-3 h-3"></i>
+                                </button>
+                            </div>`;
+                        }).join('')}
+                        ${catFiles.length === 0 ? '<p class="text-[9px] text-slate-400 italic text-center py-4">Sin archivos</p>' : ''}
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        window.saveProject = function() {
+            const id = document.getElementById('edit-id').value;
+            const data = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('p-name').value, desc: document.getElementById('p-desc').value,
+                status: document.getElementById('p-status').value, priority: document.getElementById('p-priority').value,
+                progress: parseInt(document.getElementById('p-progress').value) || 0,
+                owner: document.getElementById('p-owner').value, start: document.getElementById('p-start').value,
+                end: document.getElementById('p-end').value, 
+                currency: document.getElementById('p-currency').value,
+                budget: [...modalBudget], tasks: [...modalTasks], files: [...modalFiles]
+            };
+            if(id) { const idx = projects.findIndex(p => p.id == id); projects[idx] = data; }
+            else { projects.unshift(data); }
+            updateUI(); closeProjectModal();
+        };
+
+        window.editProject = function(id) {
+            const p = projects.find(x => x.id == id); if(!p) return;
+            openProjectModal();
+            document.getElementById('edit-id').value = p.id;
+            document.getElementById('p-name').value = p.name;
+            document.getElementById('p-desc').value = p.desc;
+            document.getElementById('p-status').value = p.status;
+            document.getElementById('p-priority').value = p.priority;
+            document.getElementById('p-progress').value = p.progress;
+            document.getElementById('p-owner').value = p.owner;
+            document.getElementById('p-start').value = p.start;
+            document.getElementById('p-end').value = p.end;
+            document.getElementById('p-currency').value = p.currency || "PEN";
+            document.getElementById('modal-progress-bar-inner').style.width = p.progress + '%';
+            modalTasks = JSON.parse(JSON.stringify(p.tasks || []));
+            modalBudget = JSON.parse(JSON.stringify(p.budget || []));
+            modalFiles = JSON.parse(JSON.stringify(p.files || []));
+            renderModalTasks(); renderModalBudget(); renderModalFiles();
+        };
+
+        window.openDetail = function(id) {
+            const p = projects.find(x => x.id == id); if(!p) return;
+            const currencySymbol = p.currency === 'USD' ? '$' : 'S/';
+            const total = p.budget.reduce((a, b) => a + b.amount, 0);
+            const content = document.getElementById('detail-content');
+            
+            content.innerHTML = `
+                <div class="p-10 border-b flex justify-between bg-white items-center sticky top-0 z-10">
+                    <div class="flex items-center space-x-6">
+                        <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl font-black">${p.name[0]}</div>
+                        <div>
+                            <h2 class="text-2xl font-black text-slate-950 uppercase leading-none mb-1">${p.name}</h2>
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">${p.owner}</p>
+                        </div>
+                    </div>
+                    <button onclick="document.getElementById('detail-modal').classList.add('hidden')" class="w-10 h-10 hover:bg-slate-100 rounded-full flex items-center justify-center text-slate-400 border transition-all">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                
+                <div class="p-10 bg-slate-50 flex-1 overflow-y-auto space-y-10 custom-scrollbar">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+                        <div class="card-executive p-8"><label class="eng-label">Performance</label><p class="text-6xl font-black text-indigo-600 mono">${p.progress}%</p></div>
+                        <div class="card-executive p-8"><label class="eng-label">Inversión Total</label><p class="text-4xl font-black text-emerald-600 mt-2 mono">${currencySymbol} ${total.toLocaleString()}</p></div>
+                        <div class="card-executive p-8"><label class="eng-label">Estatus Activo</label><p class="text-xl font-bold uppercase text-slate-700 mt-2">${p.status}</p><p class="text-[10px] text-slate-400 font-black uppercase mt-1">Prioridad: ${p.priority}</p></div>
+                    </div>
+                    
+                    <div class="card-executive p-8"><label class="eng-label mb-4">Memoria Descriptiva</label><p class="text-sm font-medium leading-relaxed text-slate-700 whitespace-pre-line">${p.desc || 'Sin descripción técnica disponible.'}</p></div>
+                    
+                    <div class="space-y-6">
+                        <h4 class="eng-label">Expediente Documental Agrupado</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            ${DOC_CATEGORIES.map(cat => {
+                                const catFiles = p.files.filter(f => f.category === cat.id);
+                                if (catFiles.length === 0) return '';
+                                return `
+                                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                                    <p class="text-[10px] font-black uppercase text-indigo-600 mb-4 tracking-widest">${cat.label}</p>
+                                    <div class="space-y-3">
+                                        ${catFiles.map(f => `
+                                            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl group">
+                                                <div class="flex items-center space-x-3 overflow-hidden">
+                                                    <i data-lucide="file-text" class="text-indigo-400 w-4 h-4"></i>
+                                                    <span class="text-[11px] font-bold text-slate-700 truncate">${f.name}</span>
+                                                </div>
+                                                <button onclick="downloadFile('${f.name}', '${f.data || ''}')" class="p-2 bg-white text-slate-400 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-sm">
+                                                    <i data-lucide="download" class="w-3 h-3"></i>
+                                                </button>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                        ${p.files.length === 0 ? '<div class="text-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 font-black uppercase text-[10px]">No hay documentación registrada</div>' : ''}
+                    </div>
+                </div>
+                
+                <div class="p-8 border-t bg-white flex justify-end">
+                    <button onclick="document.getElementById('detail-modal').classList.add('hidden')" class="px-10 py-3 bg-slate-900 text-white rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all">Cerrar Detalle</button>
+                </div>`;
+            
+            document.getElementById('detail-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // --- MANEJO DE ARCHIVOS PROPUESTA ---
+        window.handlePropFiles = function(e) { 
+            Array.from(e.target.files).forEach(f => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    propFiles.push({name: f.name, data: event.target.result});
+                    renderPropFiles();
+                };
+                reader.readAsDataURL(f);
+            });
+        }
+        
+        function renderPropFiles() {
+            const list = document.getElementById('prop-files-list'); if(!list) return;
+            let html = propFiles.map((f, i) => `<div class="w-32 h-32 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center relative shadow-sm group"><i data-lucide="file-text" class="w-8 h-8 text-indigo-500 mb-2"></i><span class="text-[9px] font-black uppercase text-center px-4 truncate w-full">${f.name}</span><button type="button" onclick="propFiles.splice(${i},1); renderPropFiles()" class="absolute -top-2 -right-2 bg-rose-600 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"><i data-lucide="x" class="w-3 h-3"></i></button></div>`).join('');
+            html += `<button type="button" onclick="document.getElementById('prop-upload').click()" class="w-32 h-32 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 hover:border-indigo-600 hover:text-indigo-600 transition-all"><i data-lucide="paperclip" class="w-6 h-6 mb-2"></i><span class="text-[10px] font-black uppercase">Adjuntar</span></button>`;
+            list.innerHTML = html; lucide.createIcons();
+        }
+
+        // --- NUEVA LÓGICA DE BANDEJA DE PROPUESTAS ---
+        window.renderProposals = function() {
+            const list = document.getElementById('proposals-list'); if(!list) return;
+            if (proposedProjects.length === 0) {
+                list.innerHTML = '<div class="p-20 text-center font-black uppercase text-slate-300 tracking-widest">Sin Iniciativas Pendientes</div>';
+                return;
+            }
+            list.innerHTML = proposedProjects.map(p => `
+                <div class="p-6 flex justify-between items-center hover:bg-slate-50 transition-all group">
+                    <div class="flex items-center space-x-6">
+                        <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                            <i data-lucide="file-text"></i>
+                        </div>
+                        <div>
+                            <p class="font-black text-slate-950 uppercase tracking-tight">${p.name}</p>
+                            <p class="text-[10px] text-slate-400 font-bold uppercase">${p.author} • Área: ${p.area}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <button onclick="approveProposal(${p.id})" title="Aprobar Proyecto" class="p-3 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-600 hover:text-white transition-all shadow-sm">
+                            <i data-lucide="check" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="rejectProposal(${p.id})" title="Rechazar Propuesta" class="p-3 bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-600 hover:text-white transition-all shadow-sm">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>`).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.approveProposal = function(id) {
+            const idx = proposedProjects.findIndex(p => p.id === id);
+            if (idx === -1) return;
+            const prop = proposedProjects[idx];
+            
+            // Crear el nuevo proyecto basado en la propuesta
+            const newProject = {
+                id: Date.now(),
+                name: prop.name,
+                desc: prop.desc || "Proyecto generado desde propuesta de " + prop.author,
+                status: "Planificación",
+                progress: 0,
+                priority: "Normal",
+                currency: "PEN",
+                owner: prop.author,
+                start: new Date().toISOString().split('T')[0],
+                end: "",
+                area: prop.area,
+                budget: [],
+                tasks: [],
+                files: prop.files.map(f => ({...f, category: 'otros'}))
+            };
+            
+            projects.unshift(newProject);
+            proposedProjects.splice(idx, 1);
+            
+            updateUI();
+            alert('Proyecto "' + prop.name + '" aprobado e incorporado al portafolio.');
+        }
+
+        window.rejectProposal = function(id) {
+            if (!confirm('¿Seguro que desea rechazar y eliminar esta propuesta?')) return;
+            proposedProjects = proposedProjects.filter(p => p.id !== id);
+            updateUI();
+        }
+
+        document.getElementById('propose-form').onsubmit = function(e) {
+            e.preventDefault();
+            const data = { 
+                id: Date.now(), 
+                name: document.getElementById('prop-name').value, 
+                author: document.getElementById('prop-author').value, 
+                area: document.getElementById('prop-area').value, 
+                desc: document.getElementById('prop-desc').value, 
+                files: [...propFiles] 
+            };
+            proposedProjects.unshift(data); 
+            alert('Propuesta enviada con éxito. Revise la bandeja de entrada para su aprobación.'); 
+            this.reset(); 
+            propFiles = []; 
+            renderPropFiles(); 
+            nav('proposals'); // Redirigir a la bandeja para ver el envío
+        }
+
+        function getPriorityStyle(p) {
+            if(p === 'Urgente') return 'text-rose-700 bg-rose-50 border-rose-100';
+            if(p === 'Alta') return 'text-amber-700 bg-amber-50 border-amber-100';
+            return 'text-indigo-700 bg-indigo-50 border-indigo-100';
+        }
+
+        window.onload = () => { nav('dashboard'); renderPropFiles(); };
+    </script>
+</body>
+</html>
